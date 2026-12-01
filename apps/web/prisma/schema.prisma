@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  RECRUITER
+  ADMIN
+}
+
+enum JobStatus {
+  OPEN
+  PAUSED
+  CLOSED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum ResumeFileType {
+  PDF
+  DOCX
+}
+
+enum ParseStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum SkillImportance {
+  REQUIRED
+  PREFERRED
+}
+
+enum ExtractionSource {
+  EXACT_LEXICON
+  ALIAS
+  NER_SEMANTIC
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  company      String?
+  role         UserRole @default(RECRUITER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  jobs            Job[]
+  candidates      Candidate[]
+  matchingHistory MatchingHistory[]
+  skillGapHistory SkillGapHistory[]
+
+  @@map("users")
+}
+
+model Job {
+  id                 String         @id @default(uuid()) @db.Uuid
+  userId             String         @map("user_id") @db.Uuid
+  title              String
+  department         String?
+  location           String?
+  employmentType     EmploymentType @default(FULL_TIME) @map("employment_type")
+  minExperienceYears Float          @default(0) @map("min_experience_years")
+  educationLevel     String?        @map("education_level")
+  rawDescription     String         @map("raw_description") @db.Text
+  status             JobStatus      @default(OPEN)
+  embedding          Float[]        @default([])
+  scoringWeights     Json?          @map("scoring_weights")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobSkills       JobSkill[]
+  matchingHistory MatchingHistory[]
+  skillGapHistory SkillGapHistory[]
+
+  @@index([userId, status])
+  @@map("jobs")
+}
+
+model Candidate {
+  id                   String         @id @default(uuid()) @db.Uuid
+  userId               String         @map("user_id") @db.Uuid
+  fullName             String?        @map("full_name")
+  email                String?
+  phone                String?
+  fileName             String         @map("file_name")
+  fileType             ResumeFileType @map("file_type")
+  filePath             String         @map("file_path")
+  fileHash             String         @map("file_hash") @db.VarChar(64)
+  rawText              String?        @map("raw_text") @db.Text
+  parsedSections       Json?          @map("parsed_sections")
+  totalExperienceYears Float?         @map("total_experience_years")
+  highestEducation     String?        @map("highest_education")
+  parseStatus          ParseStatus    @default(PENDING) @map("parse_status")
+  parseError           String?        @map("parse_error") @db.Text
+  embedding            Float[]        @default([])
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidateSkills CandidateSkill[]
+  matchingHistory MatchingHistory[]
+  skillGapHistory SkillGapHistory[]
+
+  @@unique([userId, fileHash])
+  @@index([userId, parseStatus])
+  @@map("candidates")
+}
+
+model Skill {
+  id            String   @id @default(uuid()) @db.Uuid
+  canonicalName String   @unique @map("canonical_name")
+  slug          String   @unique
+  category      String
+  aliases       String[] @default([])
+  description   String?  @db.Text
+  embedding     Float[]  @default([])
+  isVerified    Boolean  @default(true) @map("is_verified")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  jobSkills       JobSkill[]
+  candidateSkills CandidateSkill[]
+
+  @@index([category])
+  @@map("skills")
+}
+
+model JobSkill {
+  id         String          @id @default(uuid()) @db.Uuid
+  jobId      String          @map("job_id") @db.Uuid
+  skillId    String          @map("skill_id") @db.Uuid
+  importance SkillImportance @default(REQUIRED)
+  weight     Float           @default(1.0)
+  minYears   Float?          @map("min_years")
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, skillId])
+  @@map("job_skills")
+}
+
+model CandidateSkill {
+  id               String           @id @default(uuid()) @db.Uuid
+  candidateId      String           @map("candidate_id") @db.Uuid
+  skillId          String           @map("skill_id") @db.Uuid
+  extractionSource ExtractionSource @default(EXACT_LEXICON) @map("extraction_source")
+  sectionFound     String?          @map("section_found")
+  confidence       Float            @default(1.0)
+  evidenceSnippet  String?          @map("evidence_snippet") @db.Text
+  estimatedYears   Float?           @map("estimated_years")
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  skill     Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, skillId])
+  @@map("candidate_skills")
+}
+
+model MatchingHistory {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  candidateId     String   @map("candidate_id") @db.Uuid
+  jobId           String   @map("job_id") @db.Uuid
+  matchPercentage Float    @map("match_percentage")
+  result          Json     @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("matching_history")
+}
+
+model SkillGapHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  candidateId String   @map("candidate_id") @db.Uuid
+  jobId       String   @map("job_id") @db.Uuid
+  result      Json     @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("skill_gap_history")
+}

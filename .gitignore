@@ -1,0 +1,46 @@
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Next.js & build outputs
+apps/web/.next/
+apps/web/out/
+apps/web/build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+apps/web/.env
+apps/web/.env.local
+services/ml-api/.env
+services/ml-api/.env.local
+
+# Local uploaded resumes & cached ML models
+storage/resumes/*
+!storage/resumes/.gitkeep
+services/ml-api/uploads/
+storage/models/
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+npm-debug.log*
